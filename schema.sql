@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,first_seen_at INTEGER,status TEXT NOT NULL DEFAULT 'active',violation_count INTEGER NOT NULL DEFAULT 0,ip_hash TEXT,country TEXT,asn TEXT,client_hint TEXT);
+CREATE TABLE IF NOT EXISTS threads(id INTEGER PRIMARY KEY AUTOINCREMENT,board_id TEXT NOT NULL,title TEXT NOT NULL,created_by TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,post_count INTEGER NOT NULL DEFAULT 0,last_post_number INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'open',momentum REAL NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_threads_board_updated ON threads(board_id,updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_threads_updated ON threads(updated_at DESC);
+CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY AUTOINCREMENT,thread_id INTEGER NOT NULL,number INTEGER NOT NULL,account_id TEXT NOT NULL,display_name TEXT NOT NULL,daily_id TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',moderation TEXT,created_at INTEGER NOT NULL,published_at INTEGER,UNIQUE(thread_id,number));
+CREATE INDEX IF NOT EXISTS idx_posts_thread_number ON posts(thread_id,number);
+CREATE INDEX IF NOT EXISTS idx_posts_account_created ON posts(account_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS share_cards(id TEXT PRIMARY KEY,account_id TEXT NOT NULL,post_id INTEGER NOT NULL,content_hash TEXT NOT NULL,created_at INTEGER NOT NULL,revoked_at INTEGER);
+CREATE TABLE IF NOT EXISTS handoffs(token_hash TEXT PRIMARY KEY,account_id TEXT NOT NULL,expires_at INTEGER NOT NULL,used_at INTEGER);
+CREATE TABLE IF NOT EXISTS contact_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,target_url TEXT,body TEXT NOT NULL,reply_to TEXT,ip_hash TEXT,status TEXT NOT NULL DEFAULT 'open',created_at INTEGER NOT NULL,closed_at INTEGER);
