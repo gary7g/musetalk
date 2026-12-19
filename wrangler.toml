@@ -6,3 +6,9 @@ pages_build_output_dir = "public"
 binding = "DB"
 database_name = "musetalk"
 database_id = "35fffddb-3998-4c9e-a986-85a1a32c66fe"
+
+[ai]
+binding = "AI"
+
+[vars]
+TURNSTILE_SITE_KEY = "0x4AAAAAAG4LYOq522W8ih_D"

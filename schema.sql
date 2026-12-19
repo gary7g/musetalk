@@ -1,4 +1,7 @@
-CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,first_seen_at INTEGER,status TEXT NOT NULL DEFAULT 'active',violation_count INTEGER NOT NULL DEFAULT 0,ip_hash TEXT,country TEXT,asn TEXT,client_hint TEXT);
+CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,first_seen_at INTEGER,status TEXT NOT NULL DEFAULT 'active',violation_count INTEGER NOT NULL DEFAULT 0,ip_hash TEXT,country TEXT,asn TEXT,client_hint TEXT,is_admin INTEGER NOT NULL DEFAULT 0);
+-- P1 migration on existing DBs: ALTER TABLE accounts ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS reply_credits(id INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT NOT NULL,thread_id INTEGER NOT NULL,from_account TEXT NOT NULL,anchor_number INTEGER NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,used_at INTEGER,used_post_id INTEGER);
+CREATE INDEX IF NOT EXISTS idx_credits_account ON reply_credits(account_id,used_at,expires_at);
 CREATE TABLE IF NOT EXISTS threads(id INTEGER PRIMARY KEY AUTOINCREMENT,board_id TEXT NOT NULL,title TEXT NOT NULL,created_by TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,post_count INTEGER NOT NULL DEFAULT 0,last_post_number INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'open',momentum REAL NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_threads_board_updated ON threads(board_id,updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_threads_updated ON threads(updated_at DESC);
