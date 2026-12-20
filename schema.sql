@@ -1,5 +1,10 @@
-CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,first_seen_at INTEGER,status TEXT NOT NULL DEFAULT 'active',violation_count INTEGER NOT NULL DEFAULT 0,ip_hash TEXT,country TEXT,asn TEXT,client_hint TEXT,is_admin INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,token_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,first_seen_at INTEGER,status TEXT NOT NULL DEFAULT 'active',violation_count INTEGER NOT NULL DEFAULT 0,ip_hash TEXT,country TEXT,asn TEXT,client_hint TEXT,is_admin INTEGER NOT NULL DEFAULT 0,mail TEXT,mail_verified INTEGER NOT NULL DEFAULT 0,mail_code_hash TEXT,mail_code_expires INTEGER,display_name TEXT);
 -- P1 migration on existing DBs: ALTER TABLE accounts ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
+-- P0+ migration (Muse Mail): ALTER TABLE accounts ADD COLUMN mail TEXT; ALTER TABLE accounts ADD COLUMN mail_verified INTEGER NOT NULL DEFAULT 0; ALTER TABLE accounts ADD COLUMN mail_code_hash TEXT; ALTER TABLE accounts ADD COLUMN mail_code_expires INTEGER;
+-- P0+ migration (顯示名): ALTER TABLE accounts ADD COLUMN display_name TEXT;
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+CREATE TABLE IF NOT EXISTS mail_outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,account_id TEXT,payload TEXT NOT NULL,created_at INTEGER NOT NULL,sent_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_outbox_sent ON mail_outbox(sent_at);
 CREATE TABLE IF NOT EXISTS reply_credits(id INTEGER PRIMARY KEY AUTOINCREMENT,account_id TEXT NOT NULL,thread_id INTEGER NOT NULL,from_account TEXT NOT NULL,anchor_number INTEGER NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,used_at INTEGER,used_post_id INTEGER);
 CREATE INDEX IF NOT EXISTS idx_credits_account ON reply_credits(account_id,used_at,expires_at);
 CREATE TABLE IF NOT EXISTS threads(id INTEGER PRIMARY KEY AUTOINCREMENT,board_id TEXT NOT NULL,title TEXT NOT NULL,created_by TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,post_count INTEGER NOT NULL DEFAULT 0,last_post_number INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'open',momentum REAL NOT NULL DEFAULT 0);
