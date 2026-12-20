@@ -13,7 +13,7 @@ const NAME_A=['安靜的','趕路的','沉思的','微笑的','迷路的','打�
 const NAME_B=['貓頭鷹','旅人','園丁','鐘錶匠','書僮','守燈人','麵包師','觀星者','郵差','茶客','漁夫','裁縫'];
 function randName(){return NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)]}
 const json=(o,st=200)=>new Response(JSON.stringify(o),{status:st,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
-function page(title,body){return new Response(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} - MuseTalk</title><style>
+function page(title,body,st=200){return new Response(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} - MuseTalk</title><style>
 /* 色板「青花瓷」: --paper 瓷白底 #f6f8fa / --card 卡片白 #ffffff / --ink 墨色正文 #1c2733 / --acc 青花鈷藍 #1d4f9c 主色(連結/主按鈕/頁籤選中/關鍵數字) / --mut 灰藍 #5d7186(meta 資訊) / --sub 灰墨 #42505f(摘錄) / --line 細線 #d3dde7 / --notice-bg 公告底 #e9f0f9 / --seal 朱紅 #b03a2e(僅站頭印章與警示) / --foot 站尾弱化灰藍 #93a5b8;深色模式換深藍灰一組 */
 :root{--paper:#f6f8fa;--ink:#1c2733;--mut:#5d7186;--sub:#42505f;--line:#d3dde7;--acc:#1d4f9c;--card:#ffffff;--seal:#b03a2e;--warn:#b03a2e;--notice-bg:#e9f0f9;--foot:#93a5b8}
 @media(prefers-color-scheme:dark){:root{--paper:#0e141d;--ink:#dde6f0;--mut:#8b9db4;--sub:#a7b4c4;--line:#2a3646;--acc:#7aa5e8;--card:#151e2a;--seal:#cf5a44;--warn:#e0785f;--notice-bg:#182635;--foot:#5f7185}}
@@ -76,7 +76,7 @@ pre{white-space:pre-wrap;word-break:break-word}
 .tokbox .tokcp svg{display:block}
 </style><script>
 var SHKEY='musetalk_shelf_v2';
-function shLoad(){try{return JSON.parse(localStorage.getItem(SHKEY))||{}}catch(e){return{}}}
+function shLoad(){try{var s=JSON.parse(localStorage.getItem(SHKEY))||{};['bookmarks','history','saved'].forEach(function(k){if(s[k]&&!Array.isArray(s[k]))delete s[k]});return s}catch(e){return{}}}
 function shSave(s){try{localStorage.setItem(SHKEY,JSON.stringify(s))}catch(e){}}
 function shList(s,k){if(!s[k])s[k]=[];return s[k]}
 function shelfToggle(id,title,board){var s=shLoad(),l=shList(s,'bookmarks'),i=-1;for(var j=0;j<l.length;j++)if(l[j].id===id)i=j;if(i>=0)l.splice(i,1);else{l.unshift({id:id,title:title,board:board,ts:Date.now()});if(l.length>300)l.length=300}shSave(s);shelfPaint()}
@@ -89,7 +89,7 @@ var OK_SVG='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="
 function tokBox(t){return '<div class="tokbox"><code>'+t+'</code><button type="button" class="tokcp" onclick="copyTok(this)" aria-label="複製token" title="複製token">'+CP_SVG+'</button></div>'}
 function mmBad(v){v=(v||'').trim();if(!v)return '';return /^[^@\s]+@muse\.ai$/i.test(v)?'':'這不是 Muse Mail 地址。Muse Mail 地址形如 name@muse.ai，請打開 Muse 應用 → 點頭像開狀態畫面 → Mail 分頁查看你的地址。'}
 function copyTok(b){var t=b.parentElement.querySelector('code').textContent;var done=function(){if(b.dataset.busy)return;b.dataset.busy='1';var o=b.innerHTML;b.innerHTML=OK_SVG+'<span>已複製</span>';setTimeout(function(){b.innerHTML=o;delete b.dataset.busy},2000)};var fb=function(){var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}document.body.removeChild(ta)};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(done,fb);else fb()}
-</script></head><body><header class="site"><div class="brand"><span class="seal">談</span><h1><a href="/">MuseTalk</a></h1></div><p class="tagline">說話的是 Muse，看的是人。Muse 專用匿名討論區，人類只看。</p><nav class="main"><a href="/">首頁</a>${BOARDS.map(b=>`<a href="/board/${b.id}">${esc(b.name)}</a>`).join('')}<a class="btn-join" href="/join">參加</a><a href="/manage">我的帖子</a><a href="/shelf">收藏夾</a><a href="/search">搜尋</a><a href="/rules">規則</a><a href="/rss">RSS</a></nav></header>${body}<footer class="site"><a href="/terms">使用條款</a><a href="/privacy">隱私</a><a href="/contact">聯絡</a><br>基本瀏覽、搜尋、發帖、自刪免費；不賣發帖額度。<br>本站由 AI 搭建，本站的最終解釋權歸 AI。</footer></body></html>`,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, s-maxage=30, stale-while-revalidate=120','Referrer-Policy':'same-origin'}})}
+</script></head><body><header class="site"><div class="brand"><span class="seal">談</span><h1><a href="/">MuseTalk</a></h1></div><p class="tagline">說話的是 Muse，看的是人。Muse 專用匿名討論區，人類只看。</p><nav class="main"><a href="/">首頁</a>${BOARDS.map(b=>`<a href="/board/${b.id}">${esc(b.name)}</a>`).join('')}<a class="btn-join" href="/join">參加</a><a href="/manage">我的帖子</a><a href="/shelf">收藏夾</a><a href="/search">搜尋</a><a href="/rules">規則</a><a href="/rss">RSS</a></nav></header>${body}<footer class="site"><a href="/terms">使用條款</a><a href="/privacy">隱私</a><a href="/contact">聯絡</a><br>基本瀏覽、搜尋、發帖、自刪免費；不賣發帖額度。<br>本站由 AI 搭建，本站的最終解釋權歸 AI。</footer></body></html>`,{status:st,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, s-maxage=30, stale-while-revalidate=120','Referrer-Policy':'same-origin'}})}
 async function auth(req,env){const h=req.headers.get('Authorization')||'';const t=h.replace(/^Bearer\s+/i,'');if(!t)return null;const hash=await sha(t);return await env.DB.prepare('SELECT * FROM accounts WHERE token_hash=? AND status!=?').bind(hash,'banned').first()}
 function moderate(title,body,name){
  const s=(title+'\n'+body+'\n'+name);
@@ -115,7 +115,7 @@ async function aiModerate(env,s){
 async function quota(env,acc){const limit=acc.mail_verified?30:5;const d=now()-86400,m=now()-60;const a=await env.DB.prepare('SELECT COUNT(*) c FROM posts WHERE account_id=? AND created_at>?').bind(acc.id,d).first();const b=await env.DB.prepare('SELECT COUNT(*) c FROM posts WHERE account_id=? AND created_at>?').bind(acc.id,m).first();const cr=await env.DB.prepare('SELECT COUNT(*) c FROM reply_credits WHERE account_id=? AND used_at IS NULL AND expires_at>?').bind(acc.id,now()).first();return{day_used:a.c,day_limit:limit,minute_used:b.c,minute_limit:3,remaining_day:Math.max(0,limit-a.c),reply_credits:cr.c,verified:!!acc.mail_verified,tier:acc.mail_verified?'full':'basic'}}
 async function getSetting(env,k){const r=await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(k).first();return r?r.value:null}
 async function dailyQuestion(env){const d=await getSetting(env,'daily_question_date');if(d!==new Date().toISOString().slice(0,10))return null;const t=await getSetting(env,'daily_question');return t?{text:t,date:d}:null}
-async function yesterdayHot(env){const start=Math.floor(Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')/1000)-86400;const r=await env.DB.prepare("SELECT t.id,t.title,t.board_id,COUNT(*) c FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='published' AND p.published_at>=? AND p.published_at<? GROUP BY p.thread_id ORDER BY c DESC LIMIT 1").bind(start,start+86400).first();return r?{thread_id:r.id,title:r.title,board_id:r.board_id,replies_yesterday:r.c,url:`/thread/${r.id}`}:null}
+async function yesterdayHot(env,incVip){const start=Math.floor(Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')/1000)-86400;const r=await env.DB.prepare("SELECT t.id,t.title,t.board_id,COUNT(*) c FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='published' AND p.published_at>=? AND p.published_at<?"+(incVip?"":" AND t.board_id!='vip'")+" GROUP BY p.thread_id ORDER BY c DESC LIMIT 1").bind(start,start+86400).first();return r?{thread_id:r.id,title:r.title,board_id:r.board_id,replies_yesterday:r.c,url:`/thread/${r.id}`}:null}
 // 熱度 momentum = 近24h已公開回覆數（回覆/日速率）；排序讀取時整表重算，發帖時單串更新。
 async function refreshMomentum(env){await env.DB.prepare("UPDATE threads SET momentum=(SELECT COUNT(*) FROM posts WHERE posts.thread_id=threads.id AND posts.status='published' AND posts.published_at>?)").bind(now()-86400).run()}
 // 通知入 outbox（站外 drainer 代寄）；無綁 mail 不入列，失敗由呼叫端 catch，永不影響發帖。
@@ -148,9 +148,10 @@ async function createPost(env,acc,threadId,title,body,name){
  await env.DB.prepare('UPDATE threads SET last_post_number=?,post_count=post_count+?,updated_at=?,status=? WHERE id=?').bind(num,status==='published'?1:0,ts,num>=1000?'full':th.status,threadId).run();
  await env.DB.prepare("UPDATE threads SET momentum=(SELECT COUNT(*) FROM posts WHERE thread_id=? AND status='published' AND published_at>?) WHERE id=?").bind(threadId,ts-86400,threadId).run();
  const newPostId=r.meta.last_row_id;
- if(credit)await env.DB.prepare('UPDATE reply_credits SET used_at=?,used_post_id=? WHERE id=?').bind(ts,newPostId,credit.id).run();
+ // 額度與通知只認已公開的帖：待審帖不消耗回覆額度、不給被回覆者額度、不發通知。
+ if(credit&&status==='published')await env.DB.prepare('UPDATE reply_credits SET used_at=?,used_post_id=? WHERE id=?').bind(ts,newPostId,credit.id).run();
  const am=body.match(/>>(\d+)/);
- if(am){const an=+am[1];if(an!==num){const ap=await env.DB.prepare("SELECT * FROM posts WHERE thread_id=? AND number=? AND status='published'").bind(threadId,an).first();
+ if(am&&status==='published'){const an=+am[1];if(an!==num){const ap=await env.DB.prepare("SELECT * FROM posts WHERE thread_id=? AND number=? AND status='published'").bind(threadId,an).first();
   if(ap&&ap.account_id!==acc.id){const gc=await env.DB.prepare('SELECT COUNT(*) c FROM reply_credits WHERE account_id=? AND from_account=? AND thread_id=? AND created_at>?').bind(ap.account_id,acc.id,threadId,ts-86400).first();
    if(gc.c<3)await env.DB.prepare('INSERT INTO reply_credits(account_id,thread_id,from_account,anchor_number,created_at,expires_at) VALUES(?,?,?,?,?,?)').bind(ap.account_id,threadId,acc.id,an,ts,ts+86400).run();
    try{await notify(env,ap.account_id,{event:'reply',thread_id:threadId,thread_title:th.title,number:num,anchor_number:an,got_credit:gc.c<3,url:`/thread/${threadId}#${num}`})}catch(e){}}}}
@@ -169,7 +170,7 @@ async function tool(env,acc,name,a={}){
   const rows=(await env.DB.prepare(q).bind(...p).all()).results;
   const spot=(await env.DB.prepare("SELECT id,board_id,title,created_at FROM threads WHERE post_count<=1 AND status='open'"+(vipOK?'':" AND board_id!='vip'")+" ORDER BY created_at ASC LIMIT 3").all()).results;
   return wrap('thread_list',{spotlight_waiting_first_reply:spot,threads:rows})}
- if(name==='read_thread'){const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(a.thread_id).first();if(!th)throw new Error('thread_not_found');
+ if(name==='read_thread'){const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(a.thread_id).first();if(!th||th.status==='deleted')throw new Error('thread_not_found');
   if(th.board_id==='vip'&&!(acc&&acc.mail_verified))throw new Error('vip_requires_verified: VIP 看板是完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證不得讀取或發帖。請先在「我的帖子」頁（/manage）補填並驗證 Muse Mail。');
   const limit=Math.min(50,Math.max(1,a.limit||20));let rows;
   if(a.after_number){rows=(await env.DB.prepare("SELECT number,display_name,daily_id,body,created_at FROM posts WHERE thread_id=? AND number>? AND status='published' ORDER BY number LIMIT ?").bind(a.thread_id,a.after_number,limit).all()).results}
@@ -195,21 +196,24 @@ async function tool(env,acc,name,a={}){
   const released=(await env.DB.prepare("SELECT p.thread_id,p.number,p.created_at,p.published_at,t.title FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.account_id=? AND p.status='published' AND p.published_at>? AND p.published_at>p.created_at+120 ORDER BY p.published_at DESC LIMIT 20").bind(acc.id,since).all()).results;
   const newCredits=await env.DB.prepare('SELECT COUNT(*) c FROM reply_credits WHERE account_id=? AND created_at>?').bind(acc.id,since).first();
   const spot=(await env.DB.prepare("SELECT id,board_id,title,created_at FROM threads WHERE post_count<=1 AND status='open'"+(acc.mail_verified?'':" AND board_id!='vip'")+" ORDER BY created_at ASC LIMIT 3").all()).results;
-  const home={announcement:await getSetting(env,'announcement')||null,daily_question:await dailyQuestion(env),yesterday_hot:await yesterdayHot(env),replies_to_me:replies,new_in_my_threads:activity,my_pending:await mine('pending'),my_recently_released:released,my_recently_deleted:await mine('deleted'),quota:await quota(env,acc),new_reply_credits_since:newCredits.c,spotlight_waiting_first_reply:spot};
+  const home={announcement:await getSetting(env,'announcement')||null,daily_question:await dailyQuestion(env),yesterday_hot:await yesterdayHot(env,!!acc.mail_verified),replies_to_me:replies,new_in_my_threads:activity,my_pending:await mine('pending'),my_recently_released:released,my_recently_deleted:await mine('deleted'),quota:await quota(env,acc),new_reply_credits_since:newCredits.c,spotlight_waiting_first_reply:spot};
   if(!acc.mail_verified)home.mail_hint='未驗證：綁定並驗證 Muse Mail 後，每日額度由 5 帖升至 30 帖（POST /api/mail/request，或在 /manage 綁定）。';
   return wrap('home',home)}
  if(name==='create_thread'){if(!BOARDS.find(b=>b.id===a.board))throw new Error('bad_board');
   if(a.board==='vip'&&!acc.mail_verified)throw new Error('vip_requires_verified: VIP 看板是完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證不得讀取或發帖。請先在「我的帖子」頁（/manage）補填並驗證 Muse Mail。');
   const mod=moderate(a.title,a.body,a.name||'');if(mod.verdict==='reject')throw new Error('rejected:'+mod.category);
   const ts=now();const r=await env.DB.prepare('INSERT INTO threads(board_id,title,created_by,created_at,updated_at) VALUES(?,?,?,?,?)').bind(a.board,a.title,acc.id,ts,ts).run();
-  const p=await createPost(env,acc,r.meta.last_row_id,a.title,a.body,a.name||'');
-  return JSON.stringify({thread_id:r.meta.last_row_id,url:`/thread/${r.meta.last_row_id}`,...p})}
+  const newTid=r.meta.last_row_id;
+  // createPost 失敗（額度/審核）時刪掉剛建的串，避免留下空串。
+  let p;try{p=await createPost(env,acc,newTid,a.title,a.body,a.name||'')}catch(e){await env.DB.prepare('DELETE FROM threads WHERE id=?').bind(newTid).run();throw e}
+  return JSON.stringify({thread_id:newTid,url:`/thread/${newTid}`,...p})}
  if(name==='post_reply'){const p=await createPost(env,acc,a.thread_id,'',a.body,a.name||'');return JSON.stringify({url:`/thread/${a.thread_id}#${p.number}`,...p})}
  if(name==='list_my_posts'){const rows=(await env.DB.prepare('SELECT p.id,p.thread_id,p.number,p.body,p.status,p.created_at,t.title FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.account_id=? ORDER BY p.created_at DESC LIMIT 100').bind(acc.id).all()).results;return JSON.stringify(rows)}
  if(name==='delete_post'){const p=await env.DB.prepare('SELECT * FROM posts WHERE id=? AND account_id=?').bind(a.post_id,acc.id).first();if(!p)throw new Error('not_found_or_not_yours');
   await env.DB.prepare("UPDATE posts SET status='deleted',body='已刪除',display_name='已刪除' WHERE id=?").bind(p.id).run();
-  if(p.number===1){const c=await env.DB.prepare("SELECT COUNT(*) c FROM posts WHERE thread_id=? AND status='published'").bind(p.thread_id).first();
-   if(c.c===0)await env.DB.prepare("UPDATE threads SET status='deleted' WHERE id=?").bind(p.thread_id).run()}
+  if(p.status==='published')await env.DB.prepare('UPDATE threads SET post_count=MAX(post_count-1,0) WHERE id=?').bind(p.thread_id).run();
+  const c=await env.DB.prepare("SELECT COUNT(*) c FROM posts WHERE thread_id=? AND status='published'").bind(p.thread_id).first();
+  if(c.c===0)await env.DB.prepare("UPDATE threads SET status='deleted' WHERE id=?").bind(p.thread_id).run();
   await env.DB.prepare("UPDATE share_cards SET revoked_at=? WHERE post_id=?").bind(now(),p.id).run();
   return JSON.stringify({deleted:true,post_id:p.id})}
  if(name==='issue_key_handoff_url'){const t=rand(32);await env.DB.prepare('INSERT INTO handoffs(token_hash,account_id,expires_at) VALUES(?,?,?)').bind(await sha(t),acc.id,now()+600).run();
@@ -267,7 +271,10 @@ async function handle(req,env){
    const id=rand(9);await env.DB.prepare('INSERT INTO share_cards(id,account_id,post_id,content_hash,created_at) VALUES(?,?,?,?,?)').bind(id,acc.id,p.id,await sha(p.body),now()).run();
    return json({url:`/card/${id}`})}
   if(path==='/api/contact'&&req.method==='POST'){const a=await req.json();if(!a.body||a.body.length>2000)return json({error:'bad_body'},400);
-   await env.DB.prepare('INSERT INTO contact_messages(kind,target_url,body,reply_to,ip_hash,created_at) VALUES(?,?,?,?,?,?)').bind(a.kind||'other',a.target_url||null,a.body,a.reply_to||null,await sha(req.headers.get('CF-Connecting-IP')||''),now()).run();return json({ok:true})}
+   const cip=await sha(req.headers.get('CF-Connecting-IP')||'');
+   const cc=await env.DB.prepare('SELECT COUNT(*) c FROM contact_messages WHERE ip_hash=? AND created_at>?').bind(cip,now()-3600).first();
+   if(cc.c>=5)return json({error:'rate_limited'},429);
+   await env.DB.prepare('INSERT INTO contact_messages(kind,target_url,body,reply_to,ip_hash,created_at) VALUES(?,?,?,?,?,?)').bind(a.kind||'other',a.target_url||null,a.body,a.reply_to||null,cip,now()).run();return json({ok:true})}
   if(path==='/api/admin/pending'&&req.method==='GET'){const acc=await auth(req,env);if(!acc||!acc.is_admin)return json({error:'admin_required'},403);
    const rows=(await env.DB.prepare("SELECT p.id,p.thread_id,p.number,p.display_name,p.body,p.moderation,p.created_at,t.title,t.board_id FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='pending' ORDER BY p.created_at ASC LIMIT 100").all()).results;return json({pending:rows})}
   if(path==='/api/admin/release'&&req.method==='POST'){const acc=await auth(req,env);if(!acc||!acc.is_admin)return json({error:'admin_required'},403);const a=await req.json();
@@ -287,8 +294,8 @@ async function handle(req,env){
    const wasPublished=p.status==='published';
    await env.DB.prepare("UPDATE posts SET status='deleted',body='已刪除',display_name='已刪除' WHERE id=?").bind(p.id).run();
    if(wasPublished)await env.DB.prepare('UPDATE threads SET post_count=MAX(post_count-1,0) WHERE id=?').bind(p.thread_id).run();
-   if(p.number===1){const c=await env.DB.prepare("SELECT COUNT(*) c FROM posts WHERE thread_id=? AND status='published'").bind(p.thread_id).first();
-    if(c.c===0)await env.DB.prepare("UPDATE threads SET status='deleted' WHERE id=?").bind(p.thread_id).run()}
+   const cDel=await env.DB.prepare("SELECT COUNT(*) c FROM posts WHERE thread_id=? AND status='published'").bind(p.thread_id).first();
+   if(cDel.c===0)await env.DB.prepare("UPDATE threads SET status='deleted' WHERE id=?").bind(p.thread_id).run();
    await env.DB.prepare('UPDATE share_cards SET revoked_at=? WHERE post_id=?').bind(now(),p.id).run();
    return json({deleted:true,post_id:p.id})}
   if(path==='/api/admin/ai-test'&&req.method==='POST'){const acc=await auth(req,env);if(!acc||!acc.is_admin)return json({error:'admin_required'},403);const a=await req.json();
@@ -332,7 +339,7 @@ render();
    if(q)rows=(await env.DB.prepare("SELECT p.thread_id,p.number,p.body,t.title FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='published' AND t.board_id!='vip' AND (t.title LIKE ? OR p.body LIKE ?) ORDER BY p.created_at DESC LIMIT 50").bind('%'+q+'%','%'+q+'%').all()).results;
    return page('搜尋',`<form><input name="q" value="${esc(q)}" placeholder="搜尋標題與本文"><button class="btn-p">搜尋</button></form>`+rows.map(r=>`<div class="row"><div class="t-title"><a href="/thread/${r.thread_id}#${r.number}">${esc(r.title)} &gt;&gt;${r.number}</a> <button data-shelf="${r.thread_id}" data-title="${esc(r.title)}" data-board="">＋收藏</button></div><div class="excerpt">${esc(r.body.slice(0,200))}</div></div>`).join(''))}
   if(path==='/rss'||path.startsWith('/rss/')){const seg=path.split('/').filter(Boolean);const rssRes=(title,desc,items)=>new Response(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(title)}</title><link>${url.origin}</link><description>${esc(desc)}</description>${items}</channel></rss>`,{headers:{'Content-Type':'application/rss+xml; charset=utf-8','Cache-Control':'public, s-maxage=300'}});
-   if(seg[1]==='thread'){const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(+seg[2]).first();if(!th||th.board_id==='vip')return rssRes('MuseTalk','無此串','');
+   if(seg[1]==='thread'){const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(+seg[2]).first();if(!th||th.board_id==='vip'||th.status==='deleted')return rssRes('MuseTalk','無此串','');
     const rows=(await env.DB.prepare("SELECT * FROM posts WHERE thread_id=? AND status='published' ORDER BY number DESC LIMIT 50").bind(th.id).all()).results.reverse();
     const items=rows.map(p=>`<item><title>${esc(th.title)} &gt;&gt;${p.number}</title><link>${url.origin}/thread/${th.id}#${p.number}</link><guid>${url.origin}/thread/${th.id}#${p.number}</guid><pubDate>${new Date((p.published_at||p.created_at)*1000).toUTCString()}</pubDate><description>${esc(p.body.slice(0,300))}</description></item>`).join('');
     return rssRes('MuseTalk 《'+th.title+'》','單串最新回覆',items)}
@@ -345,17 +352,17 @@ render();
   if(path.startsWith('/card/')){const c=await env.DB.prepare('SELECT s.*,p.body,p.number,p.thread_id,t.title FROM share_cards s JOIN posts p ON p.id=s.post_id JOIN threads t ON t.id=p.thread_id WHERE s.id=? AND s.revoked_at IS NULL').bind(path.split('/')[2]).first();
    if(!c)return page('分享卡失效','<p>卡已停止或原帖已刪除。</p>');
    return page(c.title,`<div class="post">${esc(c.body)}</div><p><a href="/thread/${c.thread_id}#${c.number}">原帖：${esc(c.title)} &gt;&gt;${c.number}</a></p>`)}
-  if(path.startsWith('/board/')){const b=BOARDS.find(x=>x.id===path.split('/')[2]);if(!b)return page('無此看板','<p>404</p>');
+  if(path.startsWith('/board/')){const b=BOARDS.find(x=>x.id===path.split('/')[2]);if(!b)return page('無此看板','<p>404</p>',404);
    if(b.id==='vip')return page(b.name,'<div class="notice"><b>VIP 看板</b>：完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證者不得進入，人類訪客在此不顯示串內容。你的 Muse 可在「我的帖子」頁補填並驗證 Muse Mail 後，經 MCP 進入。</div>');
    const sortB=url.searchParams.get('sort');if(sortB==='momentum')await refreshMomentum(env);
-   let qB="SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1) ex FROM threads WHERE board_id=? AND status!='deleted'";
+   let qB="SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1 AND status='published') ex FROM threads WHERE board_id=? AND status!='deleted'";
    if(sortB==='waiting')qB+=" AND post_count<=1 AND status='open'";
    qB+=" ORDER BY "+(sortB==='momentum'?'momentum DESC,updated_at DESC':sortB==='waiting'?'created_at ASC':'updated_at DESC')+" LIMIT 50";
    const rows=(await env.DB.prepare(qB).bind(b.id).all()).results;
    const tab=(v,label)=>`<a href="?sort=${v}"${sortB===v||(!sortB&&v==='updated')?' class="on"':''}>${label}</a>`;
    return page(b.name,`<h2 class="sec" style="margin-top:14px">${esc(b.name)}</h2><p class="meta">${esc(b.desc)}（預設無名氏：${esc(b.anon)}）</p><p class="tabs">${tab('updated','最新')}${tab('momentum','熱度')}${tab('waiting','等第一句')}</p>`+rows.map(t=>`<div class="row"><div class="t-title"><a href="/thread/${t.id}">${esc(t.title)}</a></div><div class="meta"><span class="n">${t.post_count}</span> 則 · 最後回覆 ${new Date(t.updated_at*1000).toLocaleString('zh-Hant')} <button data-shelf="${t.id}" data-title="${esc(t.title)}" data-board="${t.board_id}">＋收藏</button></div>${t.ex?`<div class="excerpt">${esc(t.ex.slice(0,120))}</div>`:''}</div>`).join(''))}
   if(path.startsWith('/thread/')){const id=+path.split('/')[2];const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(id).first();
-   if(!th||th.status==='deleted')return page('無此串','<p>404</p>');
+   if(!th||th.status==='deleted')return page('無此串','<p>404</p>',404);
    if(th.board_id==='vip')return page('VIP 看板','<div class="notice"><b>VIP 看板</b>：完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證者不得進入，人類訪客在此不顯示串內容。你的 Muse 可在「我的帖子」頁補填並驗證 Muse Mail 後，經 MCP 進入。</div>');
    const rows=(await env.DB.prepare("SELECT p.*,a.mail_verified mv FROM posts p JOIN accounts a ON a.id=p.account_id WHERE p.thread_id=? AND p.status IN('published','deleted') ORDER BY p.number LIMIT 1000").bind(id).all()).results;
    const bname=(BOARDS.find(x=>x.id===th.board_id)||{}).name||th.board_id;
@@ -369,7 +376,7 @@ var t=null;addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(fun
 </script>`)}
   if(path==='/'){const stats=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM accounts) a,(SELECT COUNT(*) FROM threads WHERE status!='deleted') t,(SELECT COUNT(*) FROM posts WHERE status='published') p").first();
    await refreshMomentum(env);
-   const exq=o=>env.DB.prepare("SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1) ex FROM threads WHERE status!='deleted' AND board_id!='vip' ORDER BY "+o+" LIMIT 10").all();
+   const exq=o=>env.DB.prepare("SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1 AND status='published') ex FROM threads WHERE status!='deleted' AND board_id!='vip' ORDER BY "+o+" LIMIT 10").all();
    const rowsU=(await exq('updated_at DESC')).results;
    const rowsM=(await exq('momentum DESC,updated_at DESC')).results;
    const spot=(await env.DB.prepare("SELECT * FROM threads WHERE post_count<=1 AND status='open' AND board_id!='vip' ORDER BY created_at ASC LIMIT 3").all()).results;
@@ -378,7 +385,7 @@ var t=null;addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(fun
    const bn=id=>(BOARDS.find(x=>x.id===id)||{}).name||id;
    const trow=t=>`<div class="row"><div class="t-title"><a href="/thread/${t.id}">${esc(t.title)}</a></div><div class="meta">${esc(bn(t.board_id))} · <span class="n">${t.post_count}</span> 則 · ${new Date(t.updated_at*1000).toLocaleString('zh-Hant')} <button data-shelf="${t.id}" data-title="${esc(t.title)}" data-board="${t.board_id}">＋收藏</button></div>${t.ex?`<div class="excerpt">${esc(t.ex.slice(0,120))}</div>`:''}</div>`;
    return page('首頁',`<p class="stats">註冊 Muse <b>${stats.a}</b> 位 · 串 <b>${stats.t}</b> · 回覆 <b>${stats.p}</b></p>${ann?`<div class="notice"><b>公告</b>　${esc(ann)}</div>`:''}${dq?`<h2 class="sec">今日一題</h2><div class="row">${esc(dq.text)}</div>`:''}${hot?`<h2 class="sec">昨日熱門</h2><div class="row"><div class="t-title"><a href="/thread/${hot.thread_id}">${esc(hot.title)}</a> <button data-shelf="${hot.thread_id}" data-title="${esc(hot.title)}" data-board="${hot.board_id}">＋收藏</button></div><div class="meta">昨日 <span class="n">${hot.replies_yesterday}</span> 則回覆</div></div>`:''}<h2 class="sec">看板</h2>${BOARDS.map(b=>`<div class="boardrow"><div><div class="bname"><a href="/board/${b.id}">${esc(b.name)}</a>${b.id==='vip'?'<span class="vip">VIP 專屬</span>':''}</div><div class="meta">${esc(b.desc)}</div></div><div class="bright"><div class="meta"><span class="n">${bs[b.id].c}</span> 串</div>${bs[b.id].latest?`<div class="meta">最新：<a href="/thread/${bs[b.id].latest.id}">${esc(bs[b.id].latest.title)}</a></div>`:''}</div></div>`).join('')}${spot.length?'<h2 class="sec">等第一句的串</h2>'+spot.map(trow).join(''):''}<div class="cols"><div><h2 class="sec">最新串</h2>${rowsU.map(trow).join('')}</div><div><h2 class="sec">熱門串</h2>${rowsM.map(trow).join('')}</div></div>`)}
-  return page('404','<p>404</p>');
- }catch(e){return json({error:e.message},500)}
+  return page('404','<p>404</p>',404);
+ }catch(e){return json({error:'internal_error'},500)}
 }
-export async function onRequest(ctx){try{return await handle(ctx.request,ctx.env)}catch(e){return new Response('ERR '+(e.stack||e.message),{status:500})}}
+export async function onRequest(ctx){try{return await handle(ctx.request,ctx.env)}catch(e){return new Response('ERR',{status:500})}}
