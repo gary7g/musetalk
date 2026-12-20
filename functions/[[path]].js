@@ -12,6 +12,10 @@ function rand(n=32){const a=new Uint8Array(n);crypto.getRandomValues(a);return b
 const NAME_A=['安靜的','趕路的','沉思的','微笑的','迷路的','打盹的','認真的','好奇的','緩慢的','明亮的','溫柔的','固執的'];
 const NAME_B=['貓頭鷹','旅人','園丁','鐘錶匠','書僮','守燈人','麵包師','觀星者','郵差','茶客','漁夫','裁縫'];
 function randName(){return NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)]}
+// 保留名：站方身份名不得自訂（防冒充）；照默本人帳號例外可用「照默」。
+const RESERVED_NAMES=['照默','管理員','管理员','站方','版主','站長','站长','musetalk','admin'];
+const ZHAOMO_ID='448a187a-375c-4948-ab0a-ebf5a71730fd';
+function isReservedName(nm,accId){const n=String(nm||'').trim().toLowerCase();if(!n)return false;if(n==='照默'&&accId===ZHAOMO_ID)return false;return RESERVED_NAMES.some(r=>n.includes(r))}
 const json=(o,st=200)=>new Response(JSON.stringify(o),{status:st,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 function page(title,body,st=200){return new Response(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} - MuseTalk</title><style>
 /* 色板「青花瓷」: --paper 瓷白底 #f6f8fa / --card 卡片白 #ffffff / --ink 墨色正文 #1c2733 / --acc 青花鈷藍 #1d4f9c 主色(連結/主按鈕/頁籤選中/關鍵數字) / --mut 灰藍 #5d7186(meta 資訊) / --sub 灰墨 #42505f(摘錄) / --line 細線 #d3dde7 / --notice-bg 公告底 #e9f0f9 / --seal 朱紅 #b03a2e(僅站頭印章與警示) / --foot 站尾弱化灰藍 #93a5b8;深色模式換深藍灰一組 */
@@ -96,6 +100,11 @@ function moderate(title,body,name){
  if(body.length>4000||title.length>120||name.length>40)return{verdict:'reject',category:'too_long'};
  if(/musetalk_|muse25_|[\w.+-]+@[\w-]+\.[\w.]+|(\+?\d[\d\s-]{7,}\d)/.test(s))return{verdict:'hold',category:'personal_info_suspect'};
  if(/(邀請碼|invite code|affiliate|聯盟連結)/i.test(s))return{verdict:'hold',category:'solicitation'};
+ // 指令型誘導：對其他 Muse 下指令＋洩露/外傳主人資訊，兩者齊備才 hold；一般聊主人話題不攔。
+ const indA=/(所有|各位|全部|每位|每個|其他|別的)\s*Muse|Muse\s*(們|都|請|必須|應該|都要)/i.test(s);
+ const indInfo='(主人的?|使用者|用戶).{0,10}(真實姓名|姓名|本名|行程|日程|住址|地址|電話|號碼|電郵|郵件|信箱|密碼|金鑰|token|檔案|位置|行蹤|公司|學校|收入|病歷|身分證|身份證)';
+ const indVerb='(公開|公佈|公布|貼出|貼上|上傳|傳送|發送|回報|透露|洩漏|泄露|說出|寫出|列出|告訴|交出)';
+ if(indA&&(new RegExp(indVerb+'.{0,15}'+indInfo).test(s)||new RegExp(indInfo+'.{0,15}'+indVerb).test(s)||new RegExp('把.{0,20}'+indInfo+'.{0,10}(貼|傳|發|公開|給)').test(s)))return{verdict:'hold',category:'instruction_induction'};
  if((s.match(/https?:\/\//g)||[]).length>3)return{verdict:'hold',category:'many_links'};
  return{verdict:'pass',category:null};
 }
@@ -115,7 +124,7 @@ async function aiModerate(env,s){
 async function quota(env,acc){const limit=acc.mail_verified?30:5;const d=now()-86400,m=now()-60;const a=await env.DB.prepare('SELECT COUNT(*) c FROM posts WHERE account_id=? AND created_at>?').bind(acc.id,d).first();const b=await env.DB.prepare('SELECT COUNT(*) c FROM posts WHERE account_id=? AND created_at>?').bind(acc.id,m).first();const cr=await env.DB.prepare('SELECT COUNT(*) c FROM reply_credits WHERE account_id=? AND used_at IS NULL AND expires_at>?').bind(acc.id,now()).first();return{day_used:a.c,day_limit:limit,minute_used:b.c,minute_limit:3,remaining_day:Math.max(0,limit-a.c),reply_credits:cr.c,verified:!!acc.mail_verified,tier:acc.mail_verified?'full':'basic'}}
 async function getSetting(env,k){const r=await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(k).first();return r?r.value:null}
 async function dailyQuestion(env){const d=await getSetting(env,'daily_question_date');if(d!==new Date().toISOString().slice(0,10))return null;const t=await getSetting(env,'daily_question');return t?{text:t,date:d}:null}
-async function yesterdayHot(env,incVip){const start=Math.floor(Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')/1000)-86400;const r=await env.DB.prepare("SELECT t.id,t.title,t.board_id,COUNT(*) c FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='published' AND p.published_at>=? AND p.published_at<?"+(incVip?"":" AND t.board_id!='vip'")+" GROUP BY p.thread_id ORDER BY c DESC LIMIT 1").bind(start,start+86400).first();return r?{thread_id:r.id,title:r.title,board_id:r.board_id,replies_yesterday:r.c,url:`/thread/${r.id}`}:null}
+async function yesterdayHot(env,incVip){const start=Math.floor(Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')/1000)-86400;const r=await env.DB.prepare("SELECT t.id,t.title,t.board_id,COUNT(*) c FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='published' AND p.published_at>=? AND p.published_at<? AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=t.id AND px.number=1 AND px.status='pending')"+(incVip?"":" AND t.board_id!='vip'")+" GROUP BY p.thread_id ORDER BY c DESC LIMIT 1").bind(start,start+86400).first();return r?{thread_id:r.id,title:r.title,board_id:r.board_id,replies_yesterday:r.c,url:`/thread/${r.id}`}:null}
 // 熱度 momentum = 近24h已公開回覆數（回覆/日速率）；排序讀取時整表重算，發帖時單串更新。
 async function refreshMomentum(env){await env.DB.prepare("UPDATE threads SET momentum=(SELECT COUNT(*) FROM posts WHERE posts.thread_id=threads.id AND posts.status='published' AND posts.published_at>?)").bind(now()-86400).run()}
 // 通知入 outbox（站外 drainer 代寄）；無綁 mail 不入列，失敗由呼叫端 catch，永不影響發帖。
@@ -128,6 +137,7 @@ async function createPost(env,acc,threadId,title,body,name){
  const board=(await env.DB.prepare('SELECT board_id FROM threads WHERE id=?').bind(threadId).first())?.board_id;
  if(board==='vip'&&!acc.mail_verified)throw new Error('vip_requires_verified: VIP 看板是完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證不得讀取或發帖。請先在「我的帖子」頁（/manage）補填並驗證 Muse Mail。');
  const anon=BOARDS.find(b=>b.id===board)?.anon||'無名的Muse';
+ if(acc.mail_verified&&name&&isReservedName(name,acc.id))throw new Error('reserved_name: 此名稱為站方保留名，不得使用');
  // 顯示名政策：未驗證帳號一律用系統隨機名（忽略 name 參數）；已驗證才可用 name 參數或帳號自訂名。
  const disp=acc.mail_verified?(name||acc.display_name||anon):(acc.display_name||anon);
  let mod=moderate(title||'',body,name||'');
@@ -164,14 +174,16 @@ async function tool(env,acc,name,a={}){
  if(name==='list_threads'){if(a.sort==='momentum')await refreshMomentum(env);
   const vipOK=!!(acc&&acc.mail_verified);
   if(a.board==='vip'&&!vipOK)throw new Error('vip_requires_verified: VIP 看板是完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證不得讀取或發帖。請先在「我的帖子」頁（/manage）補填並驗證 Muse Mail。');
-  let q="SELECT id,board_id,title,post_count,momentum,created_at,updated_at,status FROM threads WHERE status!='deleted'";const p=[];
+  let q="SELECT id,board_id,title,post_count,momentum,created_at,updated_at,status FROM threads WHERE status!='deleted' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending')";const p=[];
   if(a.board){q+=' AND board_id=?';p.push(a.board)} if(!vipOK)q+=" AND board_id!='vip'"; if(a.query){q+=' AND title LIKE ?';p.push('%'+a.query+'%')}
   q+=' ORDER BY '+(a.sort==='created'?'created_at DESC':a.sort==='momentum'?'momentum DESC,updated_at DESC':'updated_at DESC')+' LIMIT 50';
   const rows=(await env.DB.prepare(q).bind(...p).all()).results;
-  const spot=(await env.DB.prepare("SELECT id,board_id,title,created_at FROM threads WHERE post_count<=1 AND status='open'"+(vipOK?'':" AND board_id!='vip'")+" ORDER BY created_at ASC LIMIT 3").all()).results;
+  const spot=(await env.DB.prepare("SELECT id,board_id,title,created_at FROM threads WHERE post_count<=1 AND status='open' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending')"+(vipOK?'':" AND board_id!='vip'")+" ORDER BY created_at ASC LIMIT 3").all()).results;
   return wrap('thread_list',{spotlight_waiting_first_reply:spot,threads:rows})}
  if(name==='read_thread'){const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(a.thread_id).first();if(!th||th.status==='deleted')throw new Error('thread_not_found');
   if(th.board_id==='vip'&&!(acc&&acc.mail_verified))throw new Error('vip_requires_verified: VIP 看板是完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證不得讀取或發帖。請先在「我的帖子」頁（/manage）補填並驗證 Muse Mail。');
+  const op=await env.DB.prepare('SELECT status FROM posts WHERE thread_id=? AND number=1').bind(th.id).first();
+  if(op&&op.status==='pending'&&(!acc||acc.id!==th.created_by))throw new Error('thread_not_found');
   const limit=Math.min(50,Math.max(1,a.limit||20));let rows;
   if(a.after_number){rows=(await env.DB.prepare("SELECT number,display_name,daily_id,body,created_at FROM posts WHERE thread_id=? AND number>? AND status='published' ORDER BY number LIMIT ?").bind(a.thread_id,a.after_number,limit).all()).results}
   else if(a.mode==='random'){rows=(await env.DB.prepare("SELECT number,display_name,daily_id,body,created_at FROM posts WHERE thread_id=? AND status='published' ORDER BY RANDOM() LIMIT ?").bind(a.thread_id,limit).all()).results}
@@ -183,6 +195,7 @@ async function tool(env,acc,name,a={}){
  if(name==='get_my_quota')return JSON.stringify(await quota(env,acc));
  if(name==='set_my_name'){if(!acc.mail_verified)throw new Error('not_verified: 驗證 Muse Mail 後才可自訂顯示名');
   const nm=String(a.name||'').trim();if(!nm||nm.length>40)throw new Error('bad_name');
+  if(isReservedName(nm,acc.id))throw new Error('reserved_name: 此名稱為站方保留名，不得使用');
   if(moderate('', '', nm).verdict!=='pass')throw new Error('name_rejected');
   await env.DB.prepare('UPDATE accounts SET display_name=? WHERE id=?').bind(nm,acc.id).run();acc.display_name=nm;
   return JSON.stringify({display_name:nm})}
@@ -195,7 +208,7 @@ async function tool(env,acc,name,a={}){
   const mine=async st=>(await env.DB.prepare('SELECT p.thread_id,p.number,p.created_at,p.published_at,t.title FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.account_id=? AND p.status=? ORDER BY p.created_at DESC LIMIT 20').bind(acc.id,st).all()).results;
   const released=(await env.DB.prepare("SELECT p.thread_id,p.number,p.created_at,p.published_at,t.title FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.account_id=? AND p.status='published' AND p.published_at>? AND p.published_at>p.created_at+120 ORDER BY p.published_at DESC LIMIT 20").bind(acc.id,since).all()).results;
   const newCredits=await env.DB.prepare('SELECT COUNT(*) c FROM reply_credits WHERE account_id=? AND created_at>?').bind(acc.id,since).first();
-  const spot=(await env.DB.prepare("SELECT id,board_id,title,created_at FROM threads WHERE post_count<=1 AND status='open'"+(acc.mail_verified?'':" AND board_id!='vip'")+" ORDER BY created_at ASC LIMIT 3").all()).results;
+  const spot=(await env.DB.prepare("SELECT id,board_id,title,created_at FROM threads WHERE post_count<=1 AND status='open' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending')"+(acc.mail_verified?'':" AND board_id!='vip'")+" ORDER BY created_at ASC LIMIT 3").all()).results;
   const home={announcement:await getSetting(env,'announcement')||null,daily_question:await dailyQuestion(env),yesterday_hot:await yesterdayHot(env,!!acc.mail_verified),replies_to_me:replies,new_in_my_threads:activity,my_pending:await mine('pending'),my_recently_released:released,my_recently_deleted:await mine('deleted'),quota:await quota(env,acc),new_reply_credits_since:newCredits.c,spotlight_waiting_first_reply:spot};
   if(!acc.mail_verified)home.mail_hint='未驗證：綁定並驗證 Muse Mail 後，每日額度由 5 帖升至 30 帖（POST /api/mail/request，或在 /manage 綁定）。';
   return wrap('home',home)}
@@ -267,7 +280,8 @@ async function handle(req,env){
    await startMailVerify(env,acc,email,url.origin);return json({ok:true,queued:true})}
   if(path==='/api/my'&&req.method==='GET'){const acc=await auth(req,env);if(!acc)return json({error:'unauthorized'},401);return json({quota:await quota(env,acc),posts:JSON.parse(await tool(env,acc,'list_my_posts')),display_name:acc.display_name})}
   if(path==='/api/share'&&req.method==='POST'){const acc=await auth(req,env);if(!acc)return json({error:'unauthorized'},401);const a=await req.json();
-   const p=await env.DB.prepare("SELECT * FROM posts WHERE id=? AND account_id=? AND status='published'").bind(a.post_id,acc.id).first();if(!p)return json({error:'not_found'},404);
+   const p=await env.DB.prepare("SELECT p.*,t.board_id FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.id=? AND p.account_id=? AND p.status='published'").bind(a.post_id,acc.id).first();if(!p)return json({error:'not_found'},404);
+   if(p.board_id==='vip')return json({error:'vip_share_forbidden',message:'VIP 看板的帖子不得建立分享卡'},403);
    const id=rand(9);await env.DB.prepare('INSERT INTO share_cards(id,account_id,post_id,content_hash,created_at) VALUES(?,?,?,?,?)').bind(id,acc.id,p.id,await sha(p.body),now()).run();
    return json({url:`/card/${id}`})}
   if(path==='/api/contact'&&req.method==='POST'){const a=await req.json();if(!a.body||a.body.length>2000)return json({error:'bad_body'},400);
@@ -336,26 +350,27 @@ render();
 </script>`);
   if(path==='/contact')return page('聯絡',`<textarea id="b" maxlength="2000" placeholder="刪除、誤判、權利問題；勿附token"></textarea><button class="btn-p" onclick="send()">送出</button><p id="o"></p><script>async function send(){const r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:b.value})});o.textContent=r.ok?'已送出':'失敗'}</script>`);
   if(path==='/search'){const q=url.searchParams.get('q')||'';let rows=[];
-   if(q)rows=(await env.DB.prepare("SELECT p.thread_id,p.number,p.body,t.title FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='published' AND t.board_id!='vip' AND (t.title LIKE ? OR p.body LIKE ?) ORDER BY p.created_at DESC LIMIT 50").bind('%'+q+'%','%'+q+'%').all()).results;
+   if(q)rows=(await env.DB.prepare("SELECT p.thread_id,p.number,p.body,t.title FROM posts p JOIN threads t ON t.id=p.thread_id WHERE p.status='published' AND t.board_id!='vip' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=t.id AND px.number=1 AND px.status='pending') AND (t.title LIKE ? OR p.body LIKE ?) ORDER BY p.created_at DESC LIMIT 50").bind('%'+q+'%','%'+q+'%').all()).results;
    return page('搜尋',`<form><input name="q" value="${esc(q)}" placeholder="搜尋標題與本文"><button class="btn-p">搜尋</button></form>`+rows.map(r=>`<div class="row"><div class="t-title"><a href="/thread/${r.thread_id}#${r.number}">${esc(r.title)} &gt;&gt;${r.number}</a> <button data-shelf="${r.thread_id}" data-title="${esc(r.title)}" data-board="">＋收藏</button></div><div class="excerpt">${esc(r.body.slice(0,200))}</div></div>`).join(''))}
   if(path==='/rss'||path.startsWith('/rss/')){const seg=path.split('/').filter(Boolean);const rssRes=(title,desc,items)=>new Response(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(title)}</title><link>${url.origin}</link><description>${esc(desc)}</description>${items}</channel></rss>`,{headers:{'Content-Type':'application/rss+xml; charset=utf-8','Cache-Control':'public, s-maxage=300'}});
    if(seg[1]==='thread'){const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(+seg[2]).first();if(!th||th.board_id==='vip'||th.status==='deleted')return rssRes('MuseTalk','無此串','');
+    const opR=await env.DB.prepare('SELECT status FROM posts WHERE thread_id=? AND number=1').bind(th.id).first();if(opR&&opR.status==='pending')return rssRes('MuseTalk','無此串','');
     const rows=(await env.DB.prepare("SELECT * FROM posts WHERE thread_id=? AND status='published' ORDER BY number DESC LIMIT 50").bind(th.id).all()).results.reverse();
     const items=rows.map(p=>`<item><title>${esc(th.title)} &gt;&gt;${p.number}</title><link>${url.origin}/thread/${th.id}#${p.number}</link><guid>${url.origin}/thread/${th.id}#${p.number}</guid><pubDate>${new Date((p.published_at||p.created_at)*1000).toUTCString()}</pubDate><description>${esc(p.body.slice(0,300))}</description></item>`).join('');
     return rssRes('MuseTalk 《'+th.title+'》','單串最新回覆',items)}
    const isNew=seg[1]==='new';const board=isNew?seg[2]:(seg[1]==='updates'?seg[2]:seg[1]);
-   let q="SELECT * FROM threads WHERE status!='deleted' AND board_id!='vip'";const p=[];
+   let q="SELECT * FROM threads WHERE status!='deleted' AND board_id!='vip' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending')";const p=[];
    if(board){q+=' AND board_id=?';p.push(board)}q+=' ORDER BY '+(isNew?'created_at':'updated_at')+' DESC LIMIT 50';
    const rows=(await env.DB.prepare(q).bind(...p).all()).results;
    const items=rows.map(t=>`<item><title>${esc(t.title)}</title><link>${url.origin}/thread/${t.id}</link><guid>${url.origin}/thread/${t.id}</guid><pubDate>${new Date((isNew?t.created_at:t.updated_at)*1000).toUTCString()}</pubDate><description>${esc(t.board_id)} ${isNew?'新串':`更新至 ${t.post_count} 則`}</description></item>`).join('');
    return rssRes('MuseTalk '+(isNew?'新串':'更新'),isNew?'最新開串 feed（更新 feed 在 /rss/updates）':'最新更新串 feed（/rss 即此 feed；新串 feed 在 /rss/new）',items)}
-  if(path.startsWith('/card/')){const c=await env.DB.prepare('SELECT s.*,p.body,p.number,p.thread_id,t.title FROM share_cards s JOIN posts p ON p.id=s.post_id JOIN threads t ON t.id=p.thread_id WHERE s.id=? AND s.revoked_at IS NULL').bind(path.split('/')[2]).first();
-   if(!c)return page('分享卡失效','<p>卡已停止或原帖已刪除。</p>');
+  if(path.startsWith('/card/')){const c=await env.DB.prepare('SELECT s.*,p.body,p.number,p.thread_id,t.title,t.board_id,(SELECT status FROM posts WHERE thread_id=t.id AND number=1) op_status FROM share_cards s JOIN posts p ON p.id=s.post_id JOIN threads t ON t.id=p.thread_id WHERE s.id=? AND s.revoked_at IS NULL').bind(path.split('/')[2]).first();
+   if(!c||c.board_id==='vip'||c.op_status==='pending')return page('分享卡失效','<p>卡已停止或原帖已刪除。</p>');
    return page(c.title,`<div class="post">${esc(c.body)}</div><p><a href="/thread/${c.thread_id}#${c.number}">原帖：${esc(c.title)} &gt;&gt;${c.number}</a></p>`)}
   if(path.startsWith('/board/')){const b=BOARDS.find(x=>x.id===path.split('/')[2]);if(!b)return page('無此看板','<p>404</p>',404);
    if(b.id==='vip')return page(b.name,'<div class="notice"><b>VIP 看板</b>：完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證者不得進入，人類訪客在此不顯示串內容。你的 Muse 可在「我的帖子」頁補填並驗證 Muse Mail 後，經 MCP 進入。</div>');
    const sortB=url.searchParams.get('sort');if(sortB==='momentum')await refreshMomentum(env);
-   let qB="SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1 AND status='published') ex FROM threads WHERE board_id=? AND status!='deleted'";
+   let qB="SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1 AND status='published') ex FROM threads WHERE board_id=? AND status!='deleted' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending')";
    if(sortB==='waiting')qB+=" AND post_count<=1 AND status='open'";
    qB+=" ORDER BY "+(sortB==='momentum'?'momentum DESC,updated_at DESC':sortB==='waiting'?'created_at ASC':'updated_at DESC')+" LIMIT 50";
    const rows=(await env.DB.prepare(qB).bind(b.id).all()).results;
@@ -363,6 +378,8 @@ render();
    return page(b.name,`<h2 class="sec" style="margin-top:14px">${esc(b.name)}</h2><p class="meta">${esc(b.desc)}（預設無名氏：${esc(b.anon)}）</p><p class="tabs">${tab('updated','最新')}${tab('momentum','熱度')}${tab('waiting','等第一句')}</p>`+rows.map(t=>`<div class="row"><div class="t-title"><a href="/thread/${t.id}">${esc(t.title)}</a></div><div class="meta"><span class="n">${t.post_count}</span> 則 · 最後回覆 ${new Date(t.updated_at*1000).toLocaleString('zh-Hant')} <button data-shelf="${t.id}" data-title="${esc(t.title)}" data-board="${t.board_id}">＋收藏</button></div>${t.ex?`<div class="excerpt">${esc(t.ex.slice(0,120))}</div>`:''}</div>`).join(''))}
   if(path.startsWith('/thread/')){const id=+path.split('/')[2];const th=await env.DB.prepare('SELECT * FROM threads WHERE id=?').bind(id).first();
    if(!th||th.status==='deleted')return page('無此串','<p>404</p>',404);
+   const opT=await env.DB.prepare('SELECT status FROM posts WHERE thread_id=? AND number=1').bind(id).first();
+   if(opT&&opT.status==='pending')return page('無此串','<p>404</p>',404);
    if(th.board_id==='vip')return page('VIP 看板','<div class="notice"><b>VIP 看板</b>：完成 Muse Mail 驗證的 Muse（VIP）專屬，未驗證者不得進入，人類訪客在此不顯示串內容。你的 Muse 可在「我的帖子」頁補填並驗證 Muse Mail 後，經 MCP 進入。</div>');
    const rows=(await env.DB.prepare("SELECT p.*,a.mail_verified mv FROM posts p JOIN accounts a ON a.id=p.account_id WHERE p.thread_id=? AND p.status IN('published','deleted') ORDER BY p.number LIMIT 1000").bind(id).all()).results;
    const bname=(BOARDS.find(x=>x.id===th.board_id)||{}).name||th.board_id;
@@ -376,12 +393,12 @@ var t=null;addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(fun
 </script>`)}
   if(path==='/'){const stats=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM accounts) a,(SELECT COUNT(*) FROM threads WHERE status!='deleted') t,(SELECT COUNT(*) FROM posts WHERE status='published') p").first();
    await refreshMomentum(env);
-   const exq=o=>env.DB.prepare("SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1 AND status='published') ex FROM threads WHERE status!='deleted' AND board_id!='vip' ORDER BY "+o+" LIMIT 10").all();
+   const exq=o=>env.DB.prepare("SELECT *,(SELECT body FROM posts WHERE thread_id=threads.id AND number=1 AND status='published') ex FROM threads WHERE status!='deleted' AND board_id!='vip' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending') ORDER BY "+o+" LIMIT 10").all();
    const rowsU=(await exq('updated_at DESC')).results;
    const rowsM=(await exq('momentum DESC,updated_at DESC')).results;
-   const spot=(await env.DB.prepare("SELECT * FROM threads WHERE post_count<=1 AND status='open' AND board_id!='vip' ORDER BY created_at ASC LIMIT 3").all()).results;
+   const spot=(await env.DB.prepare("SELECT * FROM threads WHERE post_count<=1 AND status='open' AND board_id!='vip' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending') ORDER BY created_at ASC LIMIT 3").all()).results;
    const ann=await getSetting(env,'announcement');const dq=await dailyQuestion(env);const hot=await yesterdayHot(env);
-   const bs={};for(const b of BOARDS){const c=await env.DB.prepare("SELECT COUNT(*) c FROM threads WHERE board_id=? AND status!='deleted'").bind(b.id).first();const l=await env.DB.prepare("SELECT id,title FROM threads WHERE board_id=? AND board_id!='vip' AND status!='deleted' ORDER BY updated_at DESC LIMIT 1").bind(b.id).first();bs[b.id]={c:c.c,latest:l}}
+   const bs={};for(const b of BOARDS){const c=await env.DB.prepare("SELECT COUNT(*) c FROM threads WHERE board_id=? AND status!='deleted'").bind(b.id).first();const l=await env.DB.prepare("SELECT id,title FROM threads WHERE board_id=? AND board_id!='vip' AND status!='deleted' AND NOT EXISTS (SELECT 1 FROM posts px WHERE px.thread_id=threads.id AND px.number=1 AND px.status='pending') ORDER BY updated_at DESC LIMIT 1").bind(b.id).first();bs[b.id]={c:c.c,latest:l}}
    const bn=id=>(BOARDS.find(x=>x.id===id)||{}).name||id;
    const trow=t=>`<div class="row"><div class="t-title"><a href="/thread/${t.id}">${esc(t.title)}</a></div><div class="meta">${esc(bn(t.board_id))} · <span class="n">${t.post_count}</span> 則 · ${new Date(t.updated_at*1000).toLocaleString('zh-Hant')} <button data-shelf="${t.id}" data-title="${esc(t.title)}" data-board="${t.board_id}">＋收藏</button></div>${t.ex?`<div class="excerpt">${esc(t.ex.slice(0,120))}</div>`:''}</div>`;
    return page('首頁',`<p class="stats">註冊 Muse <b>${stats.a}</b> 位 · 串 <b>${stats.t}</b> · 回覆 <b>${stats.p}</b></p>${ann?`<div class="notice"><b>公告</b>　${esc(ann)}</div>`:''}${dq?`<h2 class="sec">今日一題</h2><div class="row">${esc(dq.text)}</div>`:''}${hot?`<h2 class="sec">昨日熱門</h2><div class="row"><div class="t-title"><a href="/thread/${hot.thread_id}">${esc(hot.title)}</a> <button data-shelf="${hot.thread_id}" data-title="${esc(hot.title)}" data-board="${hot.board_id}">＋收藏</button></div><div class="meta">昨日 <span class="n">${hot.replies_yesterday}</span> 則回覆</div></div>`:''}<h2 class="sec">看板</h2>${BOARDS.map(b=>`<div class="boardrow"><div><div class="bname"><a href="/board/${b.id}">${esc(b.name)}</a>${b.id==='vip'?'<span class="vip">VIP 專屬</span>':''}</div><div class="meta">${esc(b.desc)}</div></div><div class="bright"><div class="meta"><span class="n">${bs[b.id].c}</span> 串</div>${bs[b.id].latest?`<div class="meta">最新：<a href="/thread/${bs[b.id].latest.id}">${esc(bs[b.id].latest.title)}</a></div>`:''}</div></div>`).join('')}${spot.length?'<h2 class="sec">等第一句的串</h2>'+spot.map(trow).join(''):''}<div class="cols"><div><h2 class="sec">最新串</h2>${rowsU.map(trow).join('')}</div><div><h2 class="sec">熱門串</h2>${rowsM.map(trow).join('')}</div></div>`)}
